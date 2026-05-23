@@ -1,5 +1,7 @@
 # NeuroNemo
 
+> A glider training system: simulation/model, glider customization, and AI training through the gamification of citizen science.
+
 **AUV Glider Simulation, Game & AI Trainer (Unity)**
 
 NeuroNemo is a Unity-based simulator, game, and AI trainer for autonomous underwater glider control. It serves three roles simultaneously:
