@@ -1,0 +1,24 @@
+{
+  "name": "NeuroNemo.AI",
+  "rootNamespace": "NeuroNemo.AI",
+  "references": [
+    "NeuroNemo.Runtime",
+    "Unity.MLAgents",
+    "Unity.Mathematics"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.ml-agents",
+      "expression": "",
+      "define": "NEURONEMO_MLAGENTS"
+    }
+  ],
+  "noEngineReferences": false
+}
