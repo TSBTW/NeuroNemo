@@ -28,18 +28,28 @@ namespace NeuroNemo.AI
         public VehicleProfile profile;
         public Missions.CoverageGrid coverage;
 
+        [Header("Reward Shaping")]
+        [SerializeField] private RewardShaper.Weights rewardWeights = RewardShaper.Weights.Default;
+        [SerializeField] private float clearanceTargetM = 3f;
+        [SerializeField] private float stallSpeedThreshold = 0.05f;
+        [SerializeField] private LayerMask obstacleLayer = ~0;
+
         private Rigidbody _rb;
         private GliderCommand _latest = GliderCommand.Neutral;
+        private bool _collidedThisStep;
 
         public override void Initialize()
         {
             _rb = GetComponent<Rigidbody>();
         }
 
+        public override void OnEpisodeBegin()
+        {
+            _collidedThisStep = false;
+        }
+
         public override void CollectObservations(VectorSensor sensor)
         {
-            // Proprioception (Architecture §3.5 observations). Visual obs come from a
-            // CameraSensor / RenderTexture sensor added in the Editor.
             Vector3 euler = transform.rotation.eulerAngles;
             sensor.AddObservation(Mathf.Max(0f, -transform.position.y));        // depth
             sensor.AddObservation(Mathf.DeltaAngle(0f, euler.x) / 180f);        // pitch
@@ -59,19 +69,52 @@ namespace NeuroNemo.AI
                 Yaw = c.Length > 1 ? c[1] : 0f
             }.Clamped();
 
-            // TODO: reward shaping via RewardShaper (coverage gain, attitude, clearance, energy).
+            // --- Reward shaping ---
+            Vector3 euler = transform.rotation.eulerAngles;
+            float pitchDeg = Mathf.DeltaAngle(0f, euler.x);
+            float rollDeg = Mathf.DeltaAngle(0f, euler.z);
+
+            int newlyCovered = 0;
+            if (coverage != null)
+                newlyCovered = coverage.MarkCoverage(transform.position);
+
+            float clearance = MeasureClearance();
+            float energyThisStep = Mathf.Abs(_latest.BuoyancyDelta) * Time.fixedDeltaTime;
+            bool stalled = _rb.velocity.magnitude < stallSpeedThreshold;
+
+            float reward = RewardShaper.Step(
+                rewardWeights,
+                newlyCovered,
+                pitchDeg, rollDeg,
+                clearance, clearanceTargetM,
+                energyThisStep,
+                _collidedThisStep,
+                stalled);
+
+            AddReward(reward);
+            _collidedThisStep = false;
         }
 
         public override void Heuristic(in ActionBuffers actionsOut)
         {
-            // Lets a human drive the Agent for demo capture / debugging.
             var c = actionsOut.ContinuousActions;
             c[0] = Input.GetAxis("Vertical");
             c[1] = Input.GetAxis("Horizontal");
         }
 
-        // IGliderControlSource bridge: ML-Agents pushes actions; the vehicle pulls commands.
         public GliderCommand GetCommand() => _latest;
+
+        private void OnCollisionEnter(Collision _)
+        {
+            _collidedThisStep = true;
+        }
+
+        private float MeasureClearance()
+        {
+            if (UnityEngine.Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, 50f, obstacleLayer))
+                return hit.distance;
+            return 50f;
+        }
     }
 #else
     [RequireComponent(typeof(Rigidbody))]
